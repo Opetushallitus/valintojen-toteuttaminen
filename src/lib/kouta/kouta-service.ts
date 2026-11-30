@@ -55,20 +55,27 @@ const mapToHaku = (h: HakuResponseData) => {
   };
 };
 
-const permissionsToTarjoajat = (userPermissions: UserPermissions): string =>
-  userPermissions.hasOphCRUD
-    ? ''
-    : userPermissions.readOrganizations.reduce(
-        (prev, current) => `${prev}&tarjoaja=${current}`,
-        '',
+const appendPermissionFilters = (url: URL, permissions: UserPermissions) => {
+  if (!permissions.hasOphCRUD) {
+    for (const oid of permissions.readOrganizations) {
+      url.searchParams.append(
+        isHakukohderyhmaOid(oid) ? 'hakukohderyhmat' : 'tarjoaja',
+        oid,
       );
+    }
+  }
+};
 
 export async function getHaut(userPermissions: UserPermissions) {
-  const configuration = getConfiguration();
-  const tarjoajaOids = permissionsToTarjoajat(userPermissions);
-  const response = await client.get<Array<HakuResponseData>>(
-    `${configuration.routes.koutaInternal.hautUrl}${tarjoajaOids}`,
-  );
+  if (
+    !userPermissions.hasOphCRUD &&
+    userPermissions.readOrganizations.length === 0
+  ) {
+    return [];
+  }
+  const url = new URL(getConfiguration().routes.koutaInternal.hautUrl);
+  appendPermissionFilters(url, userPermissions);
+  const response = await client.get<Array<HakuResponseData>>(url.toString());
   return response.data.map(mapToHaku);
 }
 
@@ -177,14 +184,7 @@ export async function getHakukohteet(
   );
   const url = new URL(hakukohteetUrl);
 
-  if (!userPermissions.hasOphCRUD) {
-    for (const oid of userPermissions.readOrganizations) {
-      const parameter = isHakukohderyhmaOid(oid)
-        ? 'hakukohderyhmat'
-        : 'tarjoaja';
-      url.searchParams.append(parameter, oid);
-    }
-  }
+  appendPermissionFilters(url, userPermissions);
   const response = await client.get<Array<HakukohdeResponseData>>(
     url.toString(),
   );
