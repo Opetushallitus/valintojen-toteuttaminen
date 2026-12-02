@@ -19,6 +19,10 @@ import {
 const PERMISSION_LEVELS = ['READ', 'READ_UPDATE', 'CRUD'] as const;
 const EMPTY_HAKUKOHTEET: Array<Hakukohde> = [];
 
+const toRyhmaKey = (ryhmaOids: Array<string>) => ryhmaOids.join(',');
+const selectOids = (hakukohteet: Array<Hakukohde>) =>
+  hakukohteet.map(($) => $.oid);
+
 export const useHakuPermissions = (hakuOid: string): HakuPermissions => {
   const permissions = useUserPermissions();
   const userPermissions = useHierarchyUserPermissions(permissions);
@@ -31,7 +35,7 @@ export const useHakuPermissions = (hakuOid: string): HakuPermissions => {
   );
   const queryRyhmaSets = uniqueBy(
     ryhmaSets.filter((oids) => oids.length > 0),
-    (oids) => oids.join(','),
+    toRyhmaKey,
   );
   const results = useSuspenseQueries({
     queries: queryRyhmaSets.map((oids) =>
@@ -41,25 +45,23 @@ export const useHakuPermissions = (hakuOid: string): HakuPermissions => {
       }),
     ),
   });
+  const queryKeys = queryRyhmaSets.map(toRyhmaKey);
   const [
     read = EMPTY_HAKUKOHTEET,
     write = EMPTY_HAKUKOHTEET,
     crud = EMPTY_HAKUKOHTEET,
-  ] = ryhmaSets.map((oids) => {
-    const index = queryRyhmaSets.findIndex(
-      (queryOids) => queryOids.join(',') === oids.join(','),
-    );
-    return results[index]?.data ?? EMPTY_HAKUKOHTEET;
-  });
+  ] = ryhmaSets.map(
+    (oids) => results[queryKeys.indexOf(toRyhmaKey(oids))]?.data,
+  );
 
   return useMemo(
     () => ({
       hakuOid,
       userPermissions,
       hakukohderyhmaPermissions: {
-        READ: read.map((hakukohde) => hakukohde.oid),
-        READ_UPDATE: write.map((hakukohde) => hakukohde.oid),
-        CRUD: crud.map((hakukohde) => hakukohde.oid),
+        READ: selectOids(read),
+        READ_UPDATE: selectOids(write),
+        CRUD: selectOids(crud),
       },
     }),
     [hakuOid, userPermissions, read, write, crud],
