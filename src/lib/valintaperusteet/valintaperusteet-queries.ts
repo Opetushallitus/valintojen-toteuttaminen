@@ -1,3 +1,4 @@
+import { HierarchyUserPermissions } from '../permissions';
 import { queryOptions } from '@tanstack/react-query';
 import {
   getHakukohteenValinnanvaiheet,
@@ -5,7 +6,6 @@ import {
   getValintaryhmat,
   getValintatapajononJarjestyskriteerit,
 } from './valintaperusteet-service';
-import { UserPermissions } from '../permissions';
 
 export const queryOptionsGetLaskentakaava = (laskentakaavaId: number) =>
   queryOptions({
@@ -33,11 +33,9 @@ export const queryOptionsGetHakukohteenValinnanvaiheet = (
 
 export const queryOptionsGetValintaryhmat = (
   hakuOid: string,
-  userPermissions: UserPermissions,
-  hakukohdeOids: Array<string>,
-) => {
-  return queryOptions({
-    queryKey: ['getValintaryhmat', hakuOid, userPermissions, hakukohdeOids],
-    queryFn: () => getValintaryhmat(hakuOid, userPermissions, hakukohdeOids),
+  userPermissions: HierarchyUserPermissions,
+) =>
+  queryOptions({
+    queryKey: ['getValintaryhmat', hakuOid, userPermissions],
+    queryFn: () => getValintaryhmat(hakuOid, userPermissions),
   });
-};

@@ -9,8 +9,10 @@ import {
 import { isDefined, isEmpty, uniqueBy } from 'remeda';
 import { queryOptionsGetValintaryhmat } from '@/lib/valintaperusteet/valintaperusteet-queries';
 import { ValintaryhmaHakukohteilla } from '@/lib/valintaperusteet/valintaperusteet-types';
-import { queryOptionsGetHakukohteet } from '@/lib/kouta/kouta-queries';
-import { useUserPermissions } from '@/hooks/useUserPermissions';
+import {
+  useHierarchyUserPermissions,
+  useUserPermissions,
+} from '@/hooks/useUserPermissions';
 import { hasPermissionToValintaryhmaOrAlaValintaryhma } from '../lib/valintaryhma-util';
 
 export const useValintaryhmaSearchParams = () => {
@@ -59,16 +61,10 @@ function filterRyhmatWithHakukohteet(
 }
 
 export const useValintaryhmaSearchResults = (hakuOid: string) => {
-  const userPermissions = useUserPermissions();
-
-  const { data: hakukohteet } = useSuspenseQuery(
-    queryOptionsGetHakukohteet(hakuOid, userPermissions),
-  );
-
-  const hakukohdeOids = hakukohteet.map((h) => h.oid);
+  const userPermissions = useHierarchyUserPermissions(useUserPermissions());
 
   const { data: ryhmat } = useSuspenseQuery(
-    queryOptionsGetValintaryhmat(hakuOid, userPermissions, hakukohdeOids),
+    queryOptionsGetValintaryhmat(hakuOid, userPermissions),
   );
 
   const flattenedRyhmat = useMemo(() => {
