@@ -1,8 +1,6 @@
 import { useTranslations } from '@/lib/localization/useTranslations';
-import {
-  useHierarchyUserPermissions,
-  useUserPermissions,
-} from '@/hooks/useUserPermissions';
+import { useUserPermissions } from '@/hooks/useUserPermissions';
+import { useHakuPermissions } from '@/hooks/useHakuPermissions';
 import { DEFAULT_BOX_BORDER } from '@/lib/theme';
 import { Box, Stack } from '@mui/material';
 import { OphButton, ophColors } from '@opetushallitus/oph-design-system';
@@ -108,7 +106,8 @@ export const HakuTabs = ({ hakuOid }: { hakuOid: string }) => {
     hakukohteet?.map((hk) => hk.tarjoajaOid) ?? [],
   );
 
-  const hierarchyPermissions = useHierarchyUserPermissions(userPermissions);
+  const { userPermissions: hierarchyPermissions, hakukohderyhmaPermissions } =
+    useHakuPermissions(hakuOid);
 
   const valintojenToteuttaminenAllowed =
     !haku ||
@@ -119,11 +118,9 @@ export const HakuTabs = ({ hakuOid }: { hakuOid: string }) => {
       permissions: hierarchyPermissions,
     });
 
-  const hasValinnatRead = checkHasPermission(
-    hakukohdeTarjoajaOids,
-    hierarchyPermissions,
-    'READ',
-  );
+  const hasValinnatRead =
+    hakukohderyhmaPermissions.READ.length > 0 ||
+    checkHasPermission(hakukohdeTarjoajaOids, hierarchyPermissions, 'READ');
 
   if (!hasOphCRUD && !isHakukohteetLoading && !isHakukohteetError) {
     if (isEmpty(hakukohteet ?? [])) {
@@ -161,6 +158,7 @@ export const HakuTabs = ({ hakuOid }: { hakuOid: string }) => {
       ) : (
         getVisibleHakuTabs({
           hierarchyPermissions,
+          hakukohderyhmaPermissions,
           tarjoajaOids: hakukohdeTarjoajaOids,
           hasValintaryhma: hasValintaryhma,
           valintojenToteuttaminenAllowed,
