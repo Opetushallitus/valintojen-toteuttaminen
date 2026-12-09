@@ -5,6 +5,7 @@ import {
   TranslatedName,
 } from '@/lib/localization/localization-types';
 import { UserPermissions } from '@/lib/permissions';
+import { isHakukohderyhmaOid } from '@/lib/common';
 import { addProp, pick, pipe } from 'remeda';
 import { getConfiguration } from '@/lib/configuration/client-configuration';
 import { getConfigUrl } from '@/lib/configuration/configuration-utils';
@@ -54,20 +55,27 @@ const mapToHaku = (h: HakuResponseData) => {
   };
 };
 
-const permissionsToTarjoajat = (userPermissions: UserPermissions): string =>
-  userPermissions.hasOphCRUD
-    ? ''
-    : userPermissions.readOrganizations.reduce(
-        (prev, current) => `${prev}&tarjoaja=${current}`,
-        '',
+const appendPermissionFilters = (url: URL, permissions: UserPermissions) => {
+  if (!permissions.hasOphCRUD) {
+    for (const oid of permissions.readOrganizations) {
+      url.searchParams.append(
+        isHakukohderyhmaOid(oid) ? 'hakukohderyhmat' : 'tarjoaja',
+        oid,
       );
+    }
+  }
+};
 
 export async function getHaut(userPermissions: UserPermissions) {
-  const configuration = getConfiguration();
-  const tarjoajaOids = permissionsToTarjoajat(userPermissions);
-  const response = await client.get<Array<HakuResponseData>>(
-    `${configuration.routes.koutaInternal.hautUrl}${tarjoajaOids}`,
-  );
+  if (
+    !userPermissions.hasOphCRUD &&
+    userPermissions.readOrganizations.length === 0
+  ) {
+    return [];
+  }
+  const url = new URL(getConfiguration().routes.koutaInternal.hautUrl);
+  appendPermissionFilters(url, userPermissions);
+  const response = await client.get<Array<HakuResponseData>>(url.toString());
   return response.data.map(mapToHaku);
 }
 
@@ -164,13 +172,21 @@ export async function getHakukohteet(
   hakuOid: string,
   userPermissions: UserPermissions,
 ): Promise<Array<Hakukohde>> {
+  if (
+    !userPermissions.hasOphCRUD &&
+    userPermissions.readOrganizations.length === 0
+  ) {
+    return [];
+  }
   const hakukohteetUrl = getConfigUrl(
     getConfiguration().routes.koutaInternal.hakukohteetUrl,
     { hakuOid },
   );
-  const tarjoajaOids = permissionsToTarjoajat(userPermissions);
+  const url = new URL(hakukohteetUrl);
+
+  appendPermissionFilters(url, userPermissions);
   const response = await client.get<Array<HakukohdeResponseData>>(
-    `${hakukohteetUrl}${tarjoajaOids}`,
+    url.toString(),
   );
   return response.data.map(mapToHakukohde);
 }
