@@ -79,6 +79,7 @@ export const LaskettuValintatapajonoTable = ({
               {pisteet}{' '}
               <OphLink
                 component={Link}
+                target="_blank"
                 iconVisible={false}
                 underline="always"
                 to={buildLinkToValintalaskentahistoria({
