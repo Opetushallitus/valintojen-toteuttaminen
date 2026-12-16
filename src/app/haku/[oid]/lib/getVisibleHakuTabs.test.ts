@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { getVisibleHakuTabs } from './getVisibleHakuTabs';
-import { UserPermissions } from '@/lib/permissions';
+import {
+  EMPTY_HAKUKOHDERYHMA_PERMISSIONS,
+  UserPermissions,
+} from '@/lib/permissions';
 import { OPH_ORGANIZATION_OID } from '@/lib/constants';
 
 const TARJOAJA_OID = '1.2.3.4';
@@ -121,5 +124,96 @@ describe('getVisibleHakuTabs', () => {
       valintojenToteuttaminenAllowed: false,
     });
     expect(result).toEqual(['valintaryhma', 'yhteisvalinnan-hallinta']);
+  });
+});
+
+describe('hakukohderyhmäoikeudet', () => {
+  it.each([
+    { permission: 'READ', expected: ['hakukohde', 'henkilo'] },
+    { permission: 'READ_UPDATE', expected: ['hakukohde', 'henkilo'] },
+    {
+      permission: 'CRUD',
+      expected: ['hakukohde', 'henkilo'],
+    },
+  ])(
+    'näyttää $permission-tason välilehdet ilman tarjoajaoikeuksia',
+    ({ permission, expected }) => {
+      expect(
+        getVisibleHakuTabs({
+          hierarchyPermissions: NO_PERMISSION,
+          tarjoajaOids: [TARJOAJA_OID],
+          hakukohderyhmaPermissions: {
+            READ: ['kohde'],
+            READ_UPDATE: permission !== 'READ' ? ['kohde'] : [],
+            CRUD: permission === 'CRUD' ? ['kohde'] : [],
+          },
+          hasValintaryhma: true,
+        }),
+      ).toEqual(expected);
+    },
+  );
+
+  it('ryhmän CRUD ja tarjoajan READ eivät anna valintaryhmä- tai hallintavälilehteä', () => {
+    expect(
+      getVisibleHakuTabs({
+        hierarchyPermissions: READ_PERMISSION,
+        tarjoajaOids: [TARJOAJA_OID],
+        hakukohderyhmaPermissions: {
+          READ: ['kohde'],
+          READ_UPDATE: ['kohde'],
+          CRUD: ['kohde'],
+        },
+        hasValintaryhma: true,
+      }),
+    ).toEqual(['hakukohde', 'henkilo']);
+  });
+
+  it('tarjoajan CRUD näyttää valintaryhmävälilehden myös ryhmäoikeuksien kanssa', () => {
+    expect(
+      getVisibleHakuTabs({
+        hierarchyPermissions: CRUD_PERMISSION,
+        tarjoajaOids: [TARJOAJA_OID],
+        hakukohderyhmaPermissions: {
+          ...EMPTY_HAKUKOHDERYHMA_PERMISSIONS,
+          READ: ['kohde'],
+        },
+        hasValintaryhma: true,
+      }),
+    ).toEqual([
+      'hakukohde',
+      'henkilo',
+      'valintaryhma',
+      'yhteisvalinnan-hallinta',
+    ]);
+  });
+
+  it('toisen haun ryhmäoikeudet eivät näytä tämän haun välilehtiä', () => {
+    expect(
+      getVisibleHakuTabs({
+        hierarchyPermissions: {
+          ...NO_PERMISSION,
+          readOrganizations: ['1.2.246.562.28.123'],
+          crudOrganizations: ['1.2.246.562.28.123'],
+        },
+        tarjoajaOids: [TARJOAJA_OID],
+        hakukohderyhmaPermissions: EMPTY_HAKUKOHDERYHMA_PERMISSIONS,
+        hasValintaryhma: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it('huomioi toteuttamisen eston ja valintaryhmän puuttumisen myös ryhmäoikeuksilla', () => {
+    expect(
+      getVisibleHakuTabs({
+        hierarchyPermissions: NO_PERMISSION,
+        hakukohderyhmaPermissions: {
+          READ: ['kohde'],
+          READ_UPDATE: ['kohde'],
+          CRUD: ['kohde'],
+        },
+        valintojenToteuttaminenAllowed: false,
+        hasValintaryhma: false,
+      }),
+    ).toEqual([]);
   });
 });
