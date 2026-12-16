@@ -789,5 +789,9 @@
       "EHDOLLISESTI_VASTAANOTTANUT": "Opiskelupaikka vastaanotettu ehdollisesti",
       "EI_VASTAANOTETTU_MAARA_AIKANA": "Opiskelupaikkaa ei otettu vastaan määräaikaan mennessä"
     }
+  },
+  "valintalaskentahistoria": {
+    "otsikko": "Valintojen toteuttaminen – Valintalaskentahistoria",
+    "historia-otsikko": "Valintalaskentahistoria"
   }
 }
