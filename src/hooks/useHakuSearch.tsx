@@ -89,7 +89,7 @@ export const useHakuSearchParams = () => {
     },
   );
 
-  const paginationParams = usePaginationParams();
+  const paginationParams = usePaginationParams({ defaultSort: 'nimi:asc' });
 
   const resetPages = useResetPages();
 
@@ -124,7 +124,8 @@ export const useHakuSearchResults = () => {
   const userPermissions = useUserPermissions();
   const alkamiskaudet = useMemo(() => getHakuAlkamisKaudet(), []);
   const { data: hakutavat } = useHakutavat();
-  const { t, translateEntity } = useTranslations();
+  const { t, translateEntity, getLanguage } = useTranslations();
+  const language = getLanguage();
 
   const { data: haut } = useSuspenseQuery({
     queryKey: ['getHaut', userPermissions],
@@ -239,6 +240,17 @@ export const useHakuSearchResults = () => {
         haku.hakutapaKoodiUri.startsWith(selectedHakutapa ?? ''),
     );
 
+    if (orderBy === 'nimi') {
+      const collator = new Intl.Collator(language);
+      return filtered.sort((a, b) => {
+        const comparison = collator.compare(
+          translateEntity(a.nimi),
+          translateEntity(b.nimi),
+        );
+        return direction === 'desc' ? -comparison : comparison;
+      });
+    }
+
     if (orderBy === 'alkamiskausiNimi') {
       return filtered.sort((a, b) => {
         const aValue = a.alkamiskausiTimestamp ?? '';
@@ -275,6 +287,7 @@ export const useHakuSearchResults = () => {
     alkamiskaudet,
     sort,
     translateEntity,
+    language,
   ]);
 
   const pageResults = useMemo(() => {

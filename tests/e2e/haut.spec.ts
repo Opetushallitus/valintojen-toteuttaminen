@@ -110,24 +110,25 @@ test('Suodattaa hakutavalla ja alkamiskaudella', async ({ page }) => {
 });
 
 test('Järjestää hakutaulukon nimen perusteella', async ({ page }) => {
-  await expectAllSpinnersHidden(page);
+  await selectTila(page, 'Arkistoitu');
+
   const nimiHeader = page.getByRole('columnheader', { name: 'Nimi' });
-  await nimiHeader.getByRole('button').click();
+  const nimet = getTableRows(page).getByRole('link');
+  const aakkosjarjestys = [
+    'Leppävirran lukio - Jatkuva haku',
+    'Perusopetuksen jälkeisen koulutuksen yhteishaku 2023',
+    'Työväen Akatemian perusoppijakso jatkuva haku',
+    'Varsinais-Suomen Kansanopiston vapaan sivistystyön linjojen haku',
+  ];
+
   await expect(nimiHeader).toHaveAttribute('aria-sort', 'ascending');
-  await expectUrlParamToEqual(page, 'sort', 'nimi:asc');
+  await expect(nimet).toHaveText(aakkosjarjestys);
 
   await nimiHeader.getByRole('button').click();
 
   await expect(nimiHeader).toHaveAttribute('aria-sort', 'descending');
   await expectUrlParamToEqual(page, 'sort', 'nimi:desc');
-
-  const tableRows = getTableRows(page);
-
-  await expect(
-    tableRows.first().getByRole('cell', {
-      name: 'Tampere University Separate Admission/ Finnish MAOL Competition Route 2024',
-    }),
-  ).toBeVisible();
+  await expect(nimet).toHaveText([...aakkosjarjestys].reverse());
 });
 
 test('Navigoi hakusivulle', async ({ page }) => {
