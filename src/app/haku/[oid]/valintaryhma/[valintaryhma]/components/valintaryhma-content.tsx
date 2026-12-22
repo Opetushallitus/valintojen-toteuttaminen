@@ -4,6 +4,7 @@ import {
 } from '@/hooks/useUserPermissions';
 import { getHakukohdeFullName } from '@/lib/kouta/kouta-service';
 import { queryOptionsGetValintaryhmat } from '@/lib/valintaperusteet/valintaperusteet-queries';
+import { buildLinkToHakukohde } from '@/lib/externalLinks';
 import { useSuspenseQueries } from '@tanstack/react-query';
 import {
   HakukohdeWithLink,
@@ -187,7 +188,7 @@ export const ValintaryhmaContent = ({
       mapHakukohteet(valittuRyhma).map((hakukohde) => ({
         oid: hakukohde.oid,
         name: getHakukohdeFullName(hakukohde, translateEntity, true),
-        link: `kouta/hakukohde/${hakukohde.oid}`,
+        link: buildLinkToHakukohde(hakukohde.oid),
         laskentaValmistunut: findLaskentaValmistunut(hakukohde),
       })),
       prop('name'),
