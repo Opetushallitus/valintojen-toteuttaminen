@@ -89,7 +89,8 @@ export const useHakuSearchParams = () => {
     },
   );
 
-  const paginationParams = usePaginationParams({ defaultSort: 'nimi:asc' });
+  const defaultSort = 'nimi:asc';
+  const paginationParams = usePaginationParams({ defaultSort });
 
   const resetPages = useResetPages();
 
@@ -117,6 +118,8 @@ export const useHakuSearchParams = () => {
     setSelectedAlkamisKausi: (value: string) =>
       setSearchParamsAndResetPages({ selectedAlkamisKausi: value }),
     ...paginationParams,
+    sort: paginationParams.sort || defaultSort,
+    setSort: (value: string) => paginationParams.setSort(value || defaultSort),
   };
 };
 
@@ -240,15 +243,14 @@ export const useHakuSearchResults = () => {
         haku.hakutapaKoodiUri.startsWith(selectedHakutapa ?? ''),
     );
 
+    const collator = new Intl.Collator(language);
+    const byName = (a: Haku, b: Haku) =>
+      collator.compare(translateEntity(a.nimi), translateEntity(b.nimi));
+
     if (orderBy === 'nimi') {
-      const collator = new Intl.Collator(language);
-      return filtered.sort((a, b) => {
-        const comparison = collator.compare(
-          translateEntity(a.nimi),
-          translateEntity(b.nimi),
-        );
-        return direction === 'desc' ? -comparison : comparison;
-      });
+      return filtered.sort(
+        direction === 'desc' ? (a, b) => byName(b, a) : byName,
+      );
     }
 
     if (orderBy === 'alkamiskausiNimi') {
@@ -257,6 +259,8 @@ export const useHakuSearchResults = () => {
         const bValue = b.alkamiskausiTimestamp ?? '';
 
         switch (true) {
+          case aValue === bValue:
+            return byName(a, b);
           case aValue === 'henkilokohtainen' && bValue !== '':
             return 1;
           case bValue === 'henkilokohtainen' && aValue !== '':
@@ -275,9 +279,12 @@ export const useHakuSearchResults = () => {
       });
     }
 
-    return orderBy && direction
-      ? filtered.sort(byProp(orderBy, direction, translateEntity))
-      : filtered;
+    if (!orderBy || !direction) {
+      return filtered.sort(byName);
+    }
+
+    const byColumn = byProp<HakuListItem>(orderBy, direction, translateEntity);
+    return filtered.sort((a, b) => byColumn(a, b) || byName(a, b));
   }, [
     haut,
     searchPhrase,
