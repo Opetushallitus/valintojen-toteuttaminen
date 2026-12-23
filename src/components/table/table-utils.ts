@@ -14,13 +14,7 @@ import {
 export type SortDirection = 'asc' | 'desc';
 
 type PropValue =
-  | string
-  | number
-  | TranslatedName
-  | boolean
-  | undefined
-  | object
-  | null;
+  string | number | TranslatedName | boolean | undefined | object | null;
 
 function getValueByPath<R extends Record<string, PropValue>>(
   row: R,
@@ -53,6 +47,8 @@ export const byProp = <R extends Record<string, PropValue>>(
     const bValue = getValueByPath(b, path, translateEntity) ?? '';
 
     switch (true) {
+      case aValue === bValue:
+        return 0;
       case aValue === '':
         // Järjestetään tyhjät arvot aina loppuun
         return 1;

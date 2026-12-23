@@ -89,7 +89,8 @@ export const useHakuSearchParams = () => {
     },
   );
 
-  const paginationParams = usePaginationParams();
+  const defaultSort = 'nimi:asc';
+  const paginationParams = usePaginationParams({ defaultSort });
 
   const resetPages = useResetPages();
 
@@ -117,6 +118,8 @@ export const useHakuSearchParams = () => {
     setSelectedAlkamisKausi: (value: string) =>
       setSearchParamsAndResetPages({ selectedAlkamisKausi: value }),
     ...paginationParams,
+    sort: paginationParams.sort || defaultSort,
+    setSort: (value: string) => paginationParams.setSort(value || defaultSort),
   };
 };
 
@@ -124,7 +127,8 @@ export const useHakuSearchResults = () => {
   const userPermissions = useUserPermissions();
   const alkamiskaudet = useMemo(() => getHakuAlkamisKaudet(), []);
   const { data: hakutavat } = useHakutavat();
-  const { t, translateEntity } = useTranslations();
+  const { t, translateEntity, getLanguage } = useTranslations();
+  const language = getLanguage();
 
   const { data: haut } = useSuspenseQuery({
     queryKey: ['getHaut', userPermissions],
@@ -239,12 +243,24 @@ export const useHakuSearchResults = () => {
         haku.hakutapaKoodiUri.startsWith(selectedHakutapa ?? ''),
     );
 
+    const collator = new Intl.Collator(language);
+    const byName = (a: Haku, b: Haku) =>
+      collator.compare(translateEntity(a.nimi), translateEntity(b.nimi));
+
+    if (orderBy === 'nimi') {
+      return filtered.sort(
+        direction === 'desc' ? (a, b) => byName(b, a) : byName,
+      );
+    }
+
     if (orderBy === 'alkamiskausiNimi') {
       return filtered.sort((a, b) => {
         const aValue = a.alkamiskausiTimestamp ?? '';
         const bValue = b.alkamiskausiTimestamp ?? '';
 
         switch (true) {
+          case aValue === bValue:
+            return byName(a, b);
           case aValue === 'henkilokohtainen' && bValue !== '':
             return 1;
           case bValue === 'henkilokohtainen' && aValue !== '':
@@ -263,9 +279,12 @@ export const useHakuSearchResults = () => {
       });
     }
 
-    return orderBy && direction
-      ? filtered.sort(byProp(orderBy, direction, translateEntity))
-      : filtered;
+    if (!orderBy || !direction) {
+      return filtered.sort(byName);
+    }
+
+    const byColumn = byProp<HakuListItem>(orderBy, direction, translateEntity);
+    return filtered.sort((a, b) => byColumn(a, b) || byName(a, b));
   }, [
     haut,
     searchPhrase,
@@ -275,6 +294,7 @@ export const useHakuSearchResults = () => {
     alkamiskaudet,
     sort,
     translateEntity,
+    language,
   ]);
 
   const pageResults = useMemo(() => {

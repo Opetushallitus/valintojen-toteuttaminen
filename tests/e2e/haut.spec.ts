@@ -7,6 +7,7 @@ import {
   getHakukohdeNaviLinks,
   selectOption,
 } from './playwright-utils';
+import HAUT from './fixtures/haut.json' with { type: 'json' };
 
 async function selectHakutapa(page: Page, option: string) {
   await selectOption({
@@ -110,25 +111,141 @@ test('Suodattaa hakutavalla ja alkamiskaudella', async ({ page }) => {
 });
 
 test('Järjestää hakutaulukon nimen perusteella', async ({ page }) => {
-  await expectAllSpinnersHidden(page);
+  await selectTila(page, 'Arkistoitu');
+
   const nimiHeader = page.getByRole('columnheader', { name: 'Nimi' });
-  await nimiHeader.getByRole('button').click();
+  const nimet = getTableRows(page).getByRole('link');
+  const aakkosjarjestys = [
+    'Leppävirran lukio - Jatkuva haku',
+    'Perusopetuksen jälkeisen koulutuksen yhteishaku 2023',
+    'Työväen Akatemian perusoppijakso jatkuva haku',
+    'Varsinais-Suomen Kansanopiston vapaan sivistystyön linjojen haku',
+  ];
+
   await expect(nimiHeader).toHaveAttribute('aria-sort', 'ascending');
-  await expectUrlParamToEqual(page, 'sort', 'nimi:asc');
+  await expect(nimet).toHaveText(aakkosjarjestys);
 
   await nimiHeader.getByRole('button').click();
 
   await expect(nimiHeader).toHaveAttribute('aria-sort', 'descending');
   await expectUrlParamToEqual(page, 'sort', 'nimi:desc');
+  await expect(nimet).toHaveText([...aakkosjarjestys].reverse());
 
-  const tableRows = getTableRows(page);
+  await nimiHeader.getByRole('button').click();
 
-  await expect(
-    tableRows.first().getByRole('cell', {
-      name: 'Tampere University Separate Admission/ Finnish MAOL Competition Route 2024',
-    }),
-  ).toBeVisible();
+  await expect(nimiHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect(nimet).toHaveText(aakkosjarjestys);
+
+  await page.goto('/valintojen-toteuttaminen/?tila=arkistoitu&sort=');
+
+  await expect(nimiHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect(nimet).toHaveText(aakkosjarjestys);
 });
+
+test('Järjestää hakujen nimet suomen aakkosjärjestykseen', async ({ page }) => {
+  const nimetPalvelunJarjestyksessa = ['Öljy', 'Älä', 'Åbo', 'Zeta', 'abc'];
+  const haut = HAUT.slice(0, nimetPalvelunJarjestyksessa.length).map(
+    (haku, index) => ({
+      ...haku,
+      tila: 'arkistoitu',
+      nimi: { fi: nimetPalvelunJarjestyksessa[index] },
+    }),
+  );
+  await page.route('**/kouta-internal/haku/search?**', (route) =>
+    route.fulfill({ json: haut }),
+  );
+
+  await page.goto('/valintojen-toteuttaminen/?tila=arkistoitu');
+
+  await expect(getTableRows(page).getByRole('link')).toHaveText([
+    'abc',
+    'Zeta',
+    'Åbo',
+    'Älä',
+    'Öljy',
+  ]);
+});
+
+test('Järjestää saman hakukohdemäärän haut nimen mukaan', async ({ page }) => {
+  await selectTila(page, 'Arkistoitu');
+
+  const hakukohteetHeader = page.getByRole('columnheader', {
+    name: 'Hakukohteet',
+  });
+  const nimet = getTableRows(page).getByRole('link');
+  const hautIlmanHakukohteita = [
+    'Leppävirran lukio - Jatkuva haku',
+    'Työväen Akatemian perusoppijakso jatkuva haku',
+    'Varsinais-Suomen Kansanopiston vapaan sivistystyön linjojen haku',
+  ];
+  const hakuJollaOnHakukohde =
+    'Perusopetuksen jälkeisen koulutuksen yhteishaku 2023';
+
+  await hakukohteetHeader.getByRole('button').click();
+  await expect(hakukohteetHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect(nimet).toHaveText([
+    ...hautIlmanHakukohteita,
+    hakuJollaOnHakukohde,
+  ]);
+
+  await hakukohteetHeader.getByRole('button').click();
+  await expect(hakukohteetHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect(nimet).toHaveText([
+    hakuJollaOnHakukohde,
+    ...hautIlmanHakukohteita,
+  ]);
+});
+
+const leppavirranHaku = 'Leppävirran lukio - Jatkuva haku';
+const perusopetuksenHaku =
+  'Perusopetuksen jälkeisen koulutuksen yhteishaku 2023';
+const tyovaenHaku = 'Työväen Akatemian perusoppijakso jatkuva haku';
+const varsinaisSuomenHaku =
+  'Varsinais-Suomen Kansanopiston vapaan sivistystyön linjojen haku';
+
+for (const { sarake, sort, nimet } of [
+  {
+    sarake: 'Tila',
+    sort: 'tila:desc',
+    nimet: [
+      leppavirranHaku,
+      perusopetuksenHaku,
+      tyovaenHaku,
+      varsinaisSuomenHaku,
+    ],
+  },
+  {
+    sarake: 'Hakutapa',
+    sort: 'hakutapaNimi:desc',
+    nimet: [
+      perusopetuksenHaku,
+      leppavirranHaku,
+      tyovaenHaku,
+      varsinaisSuomenHaku,
+    ],
+  },
+  {
+    sarake: 'Koulutuksen alkamiskausi',
+    sort: 'alkamiskausiNimi:desc',
+    nimet: [
+      perusopetuksenHaku,
+      varsinaisSuomenHaku,
+      leppavirranHaku,
+      tyovaenHaku,
+    ],
+  },
+]) {
+  test(`Järjestää sarakkeen ${sarake} tasatilanteet nimen mukaan`, async ({
+    page,
+  }) => {
+    await page.goto(`/valintojen-toteuttaminen/?tila=arkistoitu&sort=${sort}`);
+
+    await expect(
+      page.getByRole('columnheader', { name: sarake }),
+    ).toHaveAttribute('aria-sort', 'descending');
+    await expect(getTableRows(page).getByRole('link')).toHaveText(nimet);
+  });
+}
 
 test('Navigoi hakusivulle', async ({ page }) => {
   await page.locator('tbody tr:last-child td:first-child a').click();
